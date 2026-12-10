@@ -46,6 +46,15 @@ try {
   await page.click('#save');
   assert.match(await page.textContent('#error'), /add up/i);
 
+  // Task 7: summary
+  await page.click('[data-nav="summary"]');
+  assert.match(await page.textContent('#total'), /2,000 EGP/);
+  assert.match(await page.locator('.cat-item').first().textContent(), /Family.*1,500 EGP/);
+  assert.equal(await page.locator('svg.donut').count(), 1);
+  await page.click('#prev');
+  await page.waitForSelector('.empty');
+  assert.equal(await page.locator('svg.donut').count(), 0);
+
   console.log('SMOKE OK');
 } catch (e) {
   console.error('SMOKE FAILED:', e.message);
