@@ -131,6 +131,14 @@ try {
   }
   assert.equal(await page.getAttribute('meta[name="apple-mobile-web-app-capable"]', 'content'), 'yes');
   await page.evaluate(() => navigator.serviceWorker.ready);
+  // every script/style/icon the page loaded must be in the offline cache
+  const missing = await page.evaluate(async () => {
+    const cache = await caches.open('budget-v2');
+    const have = new Set((await cache.keys()).map((r) => new URL(r.url).pathname));
+    return performance.getEntriesByType('resource').map((e) => new URL(e.name).pathname)
+      .filter((p) => /\.(js|css|png|webmanifest)$/.test(p) && !p.endsWith('/sw.js')).filter((p) => !have.has(p));
+  });
+  assert.deepEqual(missing, []);
   await ctx.setOffline(true);
   await page.reload();
   await page.click('[data-nav="history"]');
