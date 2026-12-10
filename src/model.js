@@ -1,13 +1,31 @@
+import { ERR } from './ar.js';
+
 export const TYPES = ['transfer', 'bill', 'cash', 'other'];
 
-const STARTERS = ['Family', 'Groceries', 'Transport', 'Bills', 'Medicine', 'Eating out', 'Shopping', 'Other'];
+// id and Arabic name; `old` is the English name earlier versions stored (used by migration).
+export const STARTER_CATEGORIES = [
+  { id: 'family', name: 'العائلة', old: 'Family' },
+  { id: 'groceries', name: 'البقالة', old: 'Groceries' },
+  { id: 'transport', name: 'المواصلات', old: 'Transport' },
+  { id: 'bills', name: 'الفواتير', old: 'Bills' },
+  { id: 'medicine', name: 'الأدوية', old: 'Medicine' },
+  { id: 'eating-out', name: 'أكل بره', old: 'Eating out' },
+  { id: 'shopping', name: 'التسوق', old: 'Shopping' },
+  { id: 'other', name: 'أخرى', old: 'Other' },
+  { id: 'workout', name: 'تمارين' },
+  { id: 'gifts', name: 'هدايا' },
+  { id: 'emergency', name: 'طوارئ' },
+  { id: 'gam3eya', name: 'جمعيات' },
+  { id: 'installments', name: 'أقساط شهرية' },
+  { id: 'subscriptions', name: 'اشتراكات شهرية' },
+];
 
 export function slug(name) {
   return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || newId();
 }
 
 export function defaultCategories() {
-  return STARTERS.map((name) => ({ id: slug(name), name }));
+  return STARTER_CATEGORIES.map(({ id, name }) => ({ id, name }));
 }
 
 export function newId() {
@@ -25,17 +43,17 @@ export function isValidDate(s) {
 const fail = (error) => ({ ok: false, error });
 
 export function validateExpense(e, categoryIds) {
-  if (!e || typeof e !== 'object') return fail('Invalid entry');
-  if (!isValidDate(e.date)) return fail('Invalid date');
-  if (!TYPES.includes(e.type)) return fail('Invalid type');
-  if (!Number.isInteger(e.amount) || e.amount <= 0) return fail('Amount must be greater than zero');
-  if (!Array.isArray(e.lines) || e.lines.length === 0) return fail('Choose a category');
+  if (!e || typeof e !== 'object') return fail(ERR.entry);
+  if (!isValidDate(e.date)) return fail(ERR.date);
+  if (!TYPES.includes(e.type)) return fail(ERR.type);
+  if (!Number.isInteger(e.amount) || e.amount <= 0) return fail(ERR.amount);
+  if (!Array.isArray(e.lines) || e.lines.length === 0) return fail(ERR.noCategory);
   let sum = 0;
   for (const l of e.lines) {
-    if (!categoryIds.includes(l.categoryId)) return fail('Unknown category');
-    if (!Number.isInteger(l.amount) || l.amount <= 0) return fail('Each split amount must be greater than zero');
+    if (!categoryIds.includes(l.categoryId)) return fail(ERR.unknownCategory);
+    if (!Number.isInteger(l.amount) || l.amount <= 0) return fail(ERR.splitLine);
     sum += l.amount;
   }
-  if (sum !== e.amount) return fail('Split amounts must add up to the total');
+  if (sum !== e.amount) return fail(ERR.splitSum);
   return { ok: true };
 }
