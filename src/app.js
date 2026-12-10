@@ -1,4 +1,5 @@
 import { h } from './ui/dom.js';
+import { t } from './ar.js';
 import { renderAdd } from './ui/add.js';
 import { renderSummary } from './ui/summary.js';
 import { renderHistory } from './ui/history.js';
@@ -11,10 +12,10 @@ const ICONS = {
   settings: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
 };
 const SCREENS = [
-  { id: 'add', label: 'Add', render: renderAdd },
-  { id: 'summary', label: 'Summary', render: renderSummary },
-  { id: 'history', label: 'History', render: renderHistory },
-  { id: 'settings', label: 'Settings', render: renderSettings },
+  { id: 'add', label: t.nav.add, render: renderAdd },
+  { id: 'summary', label: t.nav.summary, render: renderSummary },
+  { id: 'history', label: t.nav.history, render: renderHistory },
+  { id: 'settings', label: t.nav.settings, render: renderSettings },
 ];
 
 export function mount(root, store) {

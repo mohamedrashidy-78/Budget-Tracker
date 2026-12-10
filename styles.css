@@ -56,4 +56,5 @@ nav button[aria-current="page"] { color: var(--blue); }
 .muted { color: var(--muted); font-size: 14px; }
 .cat-row { display: flex; gap: 8px; margin-bottom: 8px; }
 .cat-row input { flex: 1; }
-.amt-col { width: 112px; text-align: right; flex: none; }
+.amt-col { width: 112px; text-align: end; flex: none; }
+#amount, .split-amt, #start-day, #salary-input { direction: ltr; text-align: right; }

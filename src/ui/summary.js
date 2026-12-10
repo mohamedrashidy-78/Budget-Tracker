@@ -1,4 +1,5 @@
 import { h } from './dom.js';
+import { t } from './../ar.js';
 import { summarize } from '../summary.js';
 import { formatAmount } from '../money.js';
 import { getPeriod, periodBar } from './period-nav.js';
@@ -15,7 +16,7 @@ function donut(data, total, currency, categories) {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', '0 0 200 200'); svg.setAttribute('width', '220'); svg.setAttribute('height', '220');
-  svg.setAttribute('class', 'donut'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Spending by category');
+  svg.setAttribute('class', 'donut'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', t.summary.chart);
   let offset = 0;
   for (const d of data) {
     const len = (d.amount / total) * C;
@@ -26,10 +27,10 @@ function donut(data, total, currency, categories) {
     svg.append(c);
     offset += len;
   }
-  const t = document.createElementNS(ns, 'text');
-  for (const [k, v] of Object.entries({ x: 100, y: 106, 'text-anchor': 'middle', fill: '#fff', 'font-size': 18, 'font-weight': 700 })) t.setAttribute(k, v);
-  t.textContent = formatAmount(total, currency);
-  svg.append(t);
+  const center = document.createElementNS(ns, 'text');
+  for (const [k, v] of Object.entries({ x: 100, y: 106, 'text-anchor': 'middle', fill: '#fff', 'font-size': 18, 'font-weight': 700 })) center.setAttribute(k, v);
+  center.textContent = formatAmount(total, currency);
+  svg.append(center);
   return svg;
 }
 
@@ -37,17 +38,17 @@ export function renderSummary(root, store) {
   const { categories, expenses, settings } = store.getState();
   const redraw = () => { root.replaceChildren(); renderSummary(root, store); };
   const { total, byCategory } = summarize(expenses, getPeriod(store));
-  const name = (id) => categories.find((c) => c.id === id)?.name ?? 'Unknown';
+  const name = (id) => categories.find((c) => c.id === id)?.name ?? t.unknown;
 
-  root.append(h('h1', {}, 'Summary'), periodBar(store, redraw),
+  root.append(h('h1', {}, t.summary.title), periodBar(store, redraw),
     h('div', { class: 'big', id: 'total' }, formatAmount(total, settings.currency)));
   if (total === 0) {
-    root.append(h('div', { class: 'panel empty' }, 'No expenses in this period yet.'));
+    root.append(h('div', { class: 'panel empty' }, t.emptyPeriod));
     return;
   }
   root.append(
     h('div', { class: 'panel' }, donut(byCategory, total, settings.currency, categories)),
-    h('div', { class: 'panel' }, h('h2', {}, 'By category'),
+    h('div', { class: 'panel' }, h('h2', {}, t.summary.byCategory),
       h('ul', { class: 'list' }, byCategory.map((d) => {
         const pct = Math.round((d.amount / total) * 100);
         return h('li', { class: 'cat-item' },
