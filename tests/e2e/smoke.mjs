@@ -125,7 +125,7 @@ try {
   assert.equal(mf.start_url, './');
   assert.equal(mf.scope, './');
   assert.ok(mf.icons.length >= 2);
-  for (const sel of ['link[rel="manifest"]', 'link[rel="apple-touch-icon"]']) {
+  for (const sel of ['link[rel="manifest"]', 'link[rel="apple-touch-icon"]', 'link[rel="icon"]']) {
     const href = await page.getAttribute(sel, 'href');
     assert.equal((await page.request.get(new globalThis.URL(href, URL).href)).status(), 200, sel);
   }
