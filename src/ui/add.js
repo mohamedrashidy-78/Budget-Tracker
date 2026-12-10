@@ -1,13 +1,13 @@
 import { h, todayStr, toast } from './dom.js';
 import { parseAmount } from '../money.js';
 import { validateExpense, newId, TYPES } from '../model.js';
+import { t, TYPE_LABELS, ERR } from '../ar.js';
 
-const TYPE_LABELS = { transfer: 'Transfer', bill: 'Bill', cash: 'Cash', other: 'Other' };
 const LAST_KEY = 'budget.lastCategory';
 const lastCategory = (ids) => { const v = localStorage.getItem(LAST_KEY); return ids.includes(v) ? v : ids[0]; };
 
 export function renderAdd(root, store) {
-  root.append(h('h1', {}, 'Add expense'), h('p', { class: 'sub' }, 'Log where your money went'));
+  root.append(h('h1', {}, t.add.title), h('p', { class: 'sub' }, t.add.subtitle));
   renderExpenseForm(root, store, {});
 }
 
@@ -37,24 +37,24 @@ export function renderExpenseForm(root, store, opts = {}) {
     const dateVal = panel.querySelector('#date')?.value ?? editing?.date ?? todayStr();
     const noteVal = panel.querySelector('#note')?.value ?? editing?.note ?? '';
     panel.replaceChildren(
-      h('label', { class: 'f', for: 'amount' }, `Amount (${settings.currency})`),
+      h('label', { class: 'f', for: 'amount' }, t.add.amount(settings.currency)),
       h('input', { id: 'amount', inputmode: 'decimal', autocomplete: 'off', placeholder: '0', value: amountVal, oninput: updateRemaining }),
-      h('label', { class: 'f' }, 'Type'),
+      h('label', { class: 'f' }, t.add.type),
       h('div', { class: 'seg' }, TYPES.map((t) =>
         h('button', { type: 'button', 'data-type': t, 'aria-pressed': t === type, onclick: () => { type = t; draw(); } }, TYPE_LABELS[t]))),
       ...(split ? [splitSection()] : [
-        h('label', { class: 'f', for: 'category' }, 'Category'),
+        h('label', { class: 'f', for: 'category' }, t.add.category),
         catSelect(category, '', (v) => { category = v; lines[0].categoryId = v; }, 'category'),
       ]),
       h('button', { type: 'button', id: 'split-toggle', class: 'btn ghost', onclick: toggleSplit },
-        split ? 'Use a single category' : 'Split across categories'),
-      h('label', { class: 'f', for: 'date' }, 'Date'),
+        split ? t.add.single : t.add.split),
+      h('label', { class: 'f', for: 'date' }, t.add.date),
       h('input', { id: 'date', type: 'date', value: dateVal }),
-      h('label', { class: 'f', for: 'note' }, 'Note (optional)'),
-      h('input', { id: 'note', value: noteVal, placeholder: 'e.g. pharmacy' }),
+      h('label', { class: 'f', for: 'note' }, t.add.note),
+      h('input', { id: 'note', value: noteVal, placeholder: t.add.notePh }),
       h('div', { id: 'error', role: 'alert' }),
-      h('button', { type: 'submit', id: 'save', class: 'btn' }, editing ? 'Save changes' : 'Save expense'),
-      editing ? h('button', { type: 'button', class: 'btn ghost', onclick: () => opts.onDone?.() }, 'Cancel') : null,
+      h('button', { type: 'submit', id: 'save', class: 'btn' }, editing ? t.add.saveEdit : t.add.save),
+      editing ? h('button', { type: 'button', class: 'btn ghost', onclick: () => opts.onDone?.() }, t.add.cancel) : null,
     );
     panel.querySelector('#amount').addEventListener('input', updateRemaining);
     updateRemaining();
@@ -62,12 +62,12 @@ export function renderExpenseForm(root, store, opts = {}) {
 
   function splitSection() {
     return h('div', {},
-      h('label', { class: 'f' }, 'Split'),
+      h('label', { class: 'f' }, t.add.splitTitle),
       lines.map((l, i) => h('div', { class: 'split-row' },
         catSelect(l.categoryId, 'split-cat', (v) => { lines[i].categoryId = v; }),
         h('input', { class: 'split-amt', inputmode: 'decimal', placeholder: '0', value: l.text,
           oninput: (e) => { lines[i].text = e.target.value; updateRemaining(); } }))),
-      h('button', { type: 'button', id: 'add-line', class: 'btn ghost small', onclick: () => { lines.push({ categoryId: ids[0], text: '' }); draw(); } }, '+ Add line'),
+      h('button', { type: 'button', id: 'add-line', class: 'btn ghost small', onclick: () => { lines.push({ categoryId: ids[0], text: '' }); draw(); } }, t.add.addLine),
       h('div', { id: 'remaining', class: 'remaining' }));
   }
 
@@ -84,7 +84,7 @@ export function renderExpenseForm(root, store, opts = {}) {
     const total = parseAmount(panel.querySelector('#amount').value) ?? 0;
     const used = lines.reduce((a, l) => a + (parseAmount(l.text) ?? 0), 0);
     const left = total - used;
-    el.textContent = left === 0 ? 'Fully allocated' : `Remaining: ${(left / 100).toLocaleString('en-US')} ${settings.currency}`;
+    el.textContent = left === 0 ? t.add.allocated : t.add.remaining(`${(left / 100).toLocaleString('en-US')} ${settings.currency}`);
     el.classList.toggle('bad', left < 0);
   }
 
@@ -92,12 +92,12 @@ export function renderExpenseForm(root, store, opts = {}) {
     ev.preventDefault();
     const err = panel.querySelector('#error');
     const amount = parseAmount(panel.querySelector('#amount').value);
-    if (amount == null) { err.textContent = 'Enter an amount greater than zero'; return; }
+    if (amount == null) { err.textContent = ERR.amount; return; }
     const outLines = [];
     if (split) {
       for (const l of lines) {
         const a = parseAmount(l.text);
-        if (a == null) { err.textContent = 'Each split line needs an amount greater than zero'; return; }
+        if (a == null) { err.textContent = t.add.lineAmount; return; }
         outLines.push({ categoryId: l.categoryId, amount: a });
       }
     } else outLines.push({ categoryId: category, amount });
@@ -110,13 +110,13 @@ export function renderExpenseForm(root, store, opts = {}) {
         const i = d.expenses.findIndex((x) => x.id === expense.id);
         if (i >= 0) d.expenses[i] = expense; else d.expenses.push(expense);
       });
-    } catch { err.textContent = 'Could not save on this device. Storage may be full or blocked.'; return; }
+    } catch { err.textContent = t.add.storageFail; return; }
     localStorage.setItem(LAST_KEY, outLines[0].categoryId);
     if (editing) { opts.onDone?.(); return; }
     category = outLines[0].categoryId; split = false; lines = [{ categoryId: category, text: '' }];
     panel.querySelector('#amount').value = ''; panel.querySelector('#note').value = '';
     draw();
-    toast('Saved');
+    toast(t.add.saved);
   });
 
   draw();

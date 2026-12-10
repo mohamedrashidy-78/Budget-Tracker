@@ -6,10 +6,14 @@ const ids = ['family', 'groceries', 'transport'];
 const base = { id: 'x', date: '2026-12-10', amount: 2000, type: 'cash', note: '', lines: [{ categoryId: 'family', amount: 2000 }] };
 const bad = (patch) => validateExpense({ ...base, ...patch }, ids);
 
-test('starter categories are exactly the specified list', () => {
-  assert.deepEqual(defaultCategories().map((c) => c.name),
-    ['Family', 'Groceries', 'Transport', 'Bills', 'Medicine', 'Eating out', 'Shopping', 'Other']);
-  assert.equal(defaultCategories()[5].id, 'eating-out');
+test('starter categories are the 14 Arabic ones with stable ids', () => {
+  const cats = defaultCategories();
+  assert.deepEqual(cats.map((c) => c.name), [
+    'العائلة', 'البقالة', 'المواصلات', 'الفواتير', 'الأدوية', 'أكل بره', 'التسوق', 'أخرى',
+    'تمارين', 'هدايا', 'طوارئ', 'جمعيات', 'أقساط شهرية', 'اشتراكات شهرية']);
+  assert.deepEqual(cats.map((c) => c.id), [
+    'family', 'groceries', 'transport', 'bills', 'medicine', 'eating-out', 'shopping', 'other',
+    'workout', 'gifts', 'emergency', 'gam3eya', 'installments', 'subscriptions']);
 });
 test('newId returns distinct strings', () => {
   assert.notEqual(newId(), newId());

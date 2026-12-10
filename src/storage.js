@@ -1,4 +1,5 @@
-import { defaultCategories, validateExpense } from './model.js';
+import { defaultCategories, validateExpense, STARTER_CATEGORIES } from './model.js';
+import { ERR } from './ar.js';
 
 const MODES = ['cycle', 'calendar'];
 
@@ -7,23 +8,43 @@ function defaultState() {
     version: 1,
     categories: defaultCategories(),
     expenses: [],
-    settings: { startDay: 1, currency: 'EGP', mode: 'cycle' },
+    settings: { startDay: 1, currency: 'ج.م', mode: 'cycle' },
+    salaries: {},
   };
+}
+
+/** Brings older saved data (English names, EGP, no salaries) up to the current shape. */
+export function migrate(state) {
+  if (!state || typeof state !== 'object' || state.version !== 1) return state;
+  const out = structuredClone(state);
+  if (!out.salaries || typeof out.salaries !== 'object' || Array.isArray(out.salaries)) out.salaries = {};
+  if (out.settings?.currency === 'EGP') out.settings.currency = 'ج.م';
+  if (Array.isArray(out.categories)) {
+    for (const s of STARTER_CATEGORIES) {
+      const c = out.categories.find((x) => x && x.id === s.id);
+      if (!c) out.categories.push({ id: s.id, name: s.name });
+      else if (s.old && c.name === s.old) c.name = s.name;
+    }
+  }
+  return out;
 }
 
 /** Returns an error string, or null if `s` is a structurally valid State. */
 function checkState(s) {
-  if (!s || typeof s !== 'object' || s.version !== 1) return 'Not a budget backup file';
+  if (!s || typeof s !== 'object' || s.version !== 1) return ERR.notBackup;
   if (!Array.isArray(s.categories) || !s.categories.every((c) => c && typeof c.id === 'string' && typeof c.name === 'string'))
-    return 'Backup has invalid categories';
+    return ERR.badCategories;
   const st = s.settings;
   if (!st || !Number.isInteger(st.startDay) || st.startDay < 1 || st.startDay > 31 ||
-      typeof st.currency !== 'string' || !MODES.includes(st.mode)) return 'Backup has invalid settings';
-  if (!Array.isArray(s.expenses)) return 'Backup has invalid entries';
+      typeof st.currency !== 'string' || !MODES.includes(st.mode)) return ERR.badSettings;
+  if (!Array.isArray(s.expenses)) return ERR.badEntries;
   const ids = s.categories.map((c) => c.id);
   for (const e of s.expenses) {
     const r = validateExpense(e, ids);
-    if (!r.ok) return `Backup has an invalid entry: ${r.error}`;
+    if (!r.ok) return `${ERR.badEntries}: ${r.error}`;
+  }
+  for (const [k, v] of Object.entries(s.salaries ?? {})) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !Number.isInteger(v) || v <= 0) return ERR.badSalaries;
   }
   return null;
 }
@@ -34,7 +55,8 @@ export function createStore(backend) {
   if (raw != null) {
     let parsed = null;
     try { parsed = JSON.parse(raw); } catch { /* handled below */ }
-    if (parsed && checkState(parsed) === null) state = parsed;
+    const migrated = migrate(parsed);
+    if (migrated && checkState(migrated) === null) state = migrated;
     else backend.setCorrupt?.(raw);
   }
 
@@ -50,15 +72,23 @@ export function createStore(backend) {
     exportJson: () => JSON.stringify(state, null, 2),
     importJson(text) {
       let parsed;
-      try { parsed = JSON.parse(text); } catch { return { ok: false, error: 'File is not valid JSON' }; }
+      try { parsed = JSON.parse(text); } catch { return { ok: false, error: ERR.badJson }; }
+      parsed = migrate(parsed);
       const error = checkState(parsed);
       if (error) return { ok: false, error };
-      try { persist(parsed); } catch { return { ok: false, error: 'Could not save to this device' }; }
+      try { persist(parsed); } catch { return { ok: false, error: ERR.saveFailed }; }
       return { ok: true };
+    },
+    /** Save (or clear, with null) the salary for the cycle `period`. */
+    setSalary(period, amount) {
+      this.update((d) => {
+        for (const k of Object.keys(d.salaries)) if (k >= period.start && k <= period.end) delete d.salaries[k];
+        if (amount != null) d.salaries[period.start] = amount;
+      });
     },
     deleteCategory(id) {
       if (state.expenses.some((e) => e.lines.some((l) => l.categoryId === id)))
-        return { ok: false, error: 'This category has entries. Edit or delete them first.' };
+        return { ok: false, error: ERR.categoryInUse };
       this.update((d) => { d.categories = d.categories.filter((c) => c.id !== id); });
       return { ok: true };
     },

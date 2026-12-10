@@ -1,7 +1,7 @@
 {
-  "name": "Budget",
-  "short_name": "Budget",
-  "description": "Personal budget tracker",
+  "name": "ميزانيتي",
+  "short_name": "ميزانيتي",
+  "description": "متابعة الميزانية الشخصية",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

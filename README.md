@@ -1,7 +1,14 @@
 # Budget
 
-A private, phone-first budget tracker. Log expenses (cash withdrawals can be split across categories),
-see where each salary went, and install it on your iPhone. Data stays on your device.
+A private, phone-first budget tracker in Arabic (right-to-left). Log expenses (cash withdrawals can be split
+across categories), enter your salary for each pay cycle, and see what percentage you've spent, what's left,
+and how each category moved compared with last cycle. Installs on your iPhone. Data stays on your device.
+
+## Salary and trends
+
+- On the **Summary** screen, enter the salary for the current pay cycle (a new one each cycle).
+- You get spending as a percentage of salary, the amount left, days left, and what you can spend per day.
+- Each category shows ▲ / ▼ versus the previous cycle. Mid-cycle it compares the same number of days.
 
 ## Run locally
 
@@ -29,7 +36,7 @@ node tests/e2e/smoke.mjs      # browser smoke test (needs Playwright)
 ## Updating the app
 
 The service worker caches the app for offline use. When you change any file, bump `CACHE` in `sw.js`
-(e.g. `budget-v2`) so installed copies pick up the update.
+(e.g. `budget-v3`) so installed copies pick up the update.
 
 ## Deploy
 
