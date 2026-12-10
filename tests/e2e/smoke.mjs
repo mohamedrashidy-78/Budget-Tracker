@@ -55,6 +55,47 @@ try {
   await page.waitForSelector('.empty');
   assert.equal(await page.locator('svg.donut').count(), 0);
 
+  // Task 8: history, edit, delete
+  await page.reload();
+  await page.click('[data-nav="history"]');
+  assert.equal(await page.locator('.hist-item').count(), 1);
+  assert.match(await page.locator('.hist-item').first().textContent(), /2,000 EGP/);
+  await page.click('.hist-item .edit');
+  assert.equal(await page.inputValue('#amount'), '2000');
+  assert.equal(await page.locator('.split-row').count(), 3);
+  await page.click('#split-toggle');
+  await page.selectOption('#category', { label: 'Family' });
+  await page.click('#save');
+  await page.waitForSelector('.hist-item');
+  await page.click('[data-nav="summary"]');
+  assert.match(await page.locator('.cat-item').first().textContent(), /Family.*2,000 EGP/);
+  assert.equal(await page.locator('.cat-item').count(), 1);
+
+  // Task 8: settings, category protection, backup/restore
+  await page.click('[data-nav="settings"]');
+  await page.fill('#new-cat', 'Pharmacy'); await page.click('#add-cat');
+  assert.ok(await page.locator('.cat-name[value="Pharmacy"]').count() === 1);
+  await page.locator('.cat-row', { has: page.locator('.cat-name[value="Family"]') }).locator('.cat-del').click();
+  assert.match(await page.textContent('#settings-msg'), /entries/i);
+  await page.setInputFiles('#import', { name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') });
+  await page.waitForFunction(() => /not a budget backup/i.test(document.getElementById('settings-msg').textContent));
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#export')]);
+  assert.match(download.suggestedFilename(), /^budget-backup-\d{4}-\d{2}-\d{2}\.json$/);
+  const backupPath = await download.path();
+  await page.click('[data-nav="history"]');
+  page.once('dialog', (d) => d.accept());
+  await page.click('.hist-item .delete');
+  await page.waitForSelector('.empty');
+  await page.click('[data-nav="settings"]');
+  await page.setInputFiles('#import', backupPath);
+  await page.waitForFunction(() => /restored/i.test(document.getElementById('settings-msg').textContent));
+  await page.click('[data-nav="history"]');
+  assert.equal(await page.locator('.hist-item').count(), 1);
+  await page.click('[data-nav="settings"]');
+  await page.fill('#start-day', '25'); await page.locator('#start-day').blur();
+  await page.click('[data-nav="summary"]');
+  assert.match(await page.textContent('#period-label'), /^25 /);
+
   console.log('SMOKE OK');
 } catch (e) {
   console.error('SMOKE FAILED:', e.message);

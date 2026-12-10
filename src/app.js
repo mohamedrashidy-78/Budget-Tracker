@@ -1,6 +1,8 @@
 import { h } from './ui/dom.js';
 import { renderAdd } from './ui/add.js';
 import { renderSummary } from './ui/summary.js';
+import { renderHistory } from './ui/history.js';
+import { renderSettings } from './ui/settings.js';
 
 const ICONS = {
   add: '<path d="M12 5v14M5 12h14"/>',
@@ -11,6 +13,8 @@ const ICONS = {
 const SCREENS = [
   { id: 'add', label: 'Add', render: renderAdd },
   { id: 'summary', label: 'Summary', render: renderSummary },
+  { id: 'history', label: 'History', render: renderHistory },
+  { id: 'settings', label: 'Settings', render: renderSettings },
 ];
 
 export function mount(root, store) {

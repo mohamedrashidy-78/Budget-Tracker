@@ -6,7 +6,7 @@ export function h(tag, props = {}, ...children) {
     if (v == null || v === false) continue;
     if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else if (k === 'class') el.className = v;
-    else if (k === 'value') el.value = v;
+    else if (k === 'value') { el.value = v; el.setAttribute('value', v); }
     else el.setAttribute(k, v === true ? '' : v);
   }
   for (const c of children.flat()) if (c != null) el.append(c.nodeType ? c : document.createTextNode(c));

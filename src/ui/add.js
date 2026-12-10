@@ -29,7 +29,7 @@ export function renderExpenseForm(root, store, opts = {}) {
   const panel = h('form', { class: 'panel', novalidate: true });
   root.append(panel);
 
-  const catSelect = (value, cls, onchange) => h('select', { class: cls, onchange: (e) => onchange(e.target.value) },
+  const catSelect = (value, cls, onchange, id) => h('select', { id, class: cls, onchange: (e) => onchange(e.target.value) },
     categories.map((c) => h('option', { value: c.id, selected: c.id === value }, c.name)));
 
   function draw() {
@@ -42,10 +42,10 @@ export function renderExpenseForm(root, store, opts = {}) {
       h('label', { class: 'f' }, 'Type'),
       h('div', { class: 'seg' }, TYPES.map((t) =>
         h('button', { type: 'button', 'data-type': t, 'aria-pressed': t === type, onclick: () => { type = t; draw(); } }, TYPE_LABELS[t]))),
-      split ? splitSection() : [
+      ...(split ? [splitSection()] : [
         h('label', { class: 'f', for: 'category' }, 'Category'),
-        catSelect(category, '', (v) => { category = v; lines[0].categoryId = v; }),
-      ],
+        catSelect(category, '', (v) => { category = v; lines[0].categoryId = v; }, 'category'),
+      ]),
       h('button', { type: 'button', id: 'split-toggle', class: 'btn ghost', onclick: toggleSplit },
         split ? 'Use a single category' : 'Split across categories'),
       h('label', { class: 'f', for: 'date' }, 'Date'),
