@@ -58,3 +58,11 @@ nav button[aria-current="page"] { color: var(--blue); }
 .cat-row input { flex: 1; }
 .amt-col { width: 112px; text-align: end; flex: none; }
 #amount, .split-amt, #start-day, #salary-input { direction: ltr; text-align: right; }
+
+.salary-row { display: flex; align-items: center; gap: 12px; }
+.stat-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+.remaining-line { font-size: 22px; font-weight: 700; margin-top: 12px; }
+.remaining-line.over { color: var(--danger); }
+.err { color: var(--danger); min-height: 18px; font-size: 14px; margin-top: 6px; }
+.change { font-size: 13px; font-weight: 600; }
+.change-up { color: #ff8a93; } .change-down { color: #5be3a0; } .change-new { color: var(--lime); } .change-same { color: var(--muted); }

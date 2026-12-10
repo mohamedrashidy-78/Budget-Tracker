@@ -3,9 +3,12 @@ import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const PORT = 8123, URL = `http://localhost:${PORT}/`;
+const PORT = 20000 + Math.floor(Math.random() * 20000), URL = `http://localhost:${PORT}/`;
 const server = spawn('python3', ['-m', 'http.server', String(PORT)], { stdio: 'ignore' });
-await new Promise((r) => setTimeout(r, 800));
+for (let i = 0; i < 50; i++) {
+  if (await fetch(URL).then((r) => r.ok, () => false)) break;
+  await new Promise((r) => setTimeout(r, 100));
+}
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, serviceWorkers: 'allow' });
@@ -52,6 +55,20 @@ try {
   assert.match(await page.textContent('#total'), /2,000 ج\.م/);
   assert.match(await page.locator('.cat-item').first().textContent(), /العائلة.*1,500 ج\.م/);
   assert.equal(await page.locator('svg.donut').count(), 1);
+  // Task 5: salary per cycle
+  assert.ok(await page.locator('#salary-prompt').isVisible());
+  await page.click('#salary-save');
+  assert.match(await page.textContent('#salary-error'), /أكبر من صفر/);
+  await page.fill('#salary-input', '0'); await page.click('#salary-save');
+  assert.match(await page.textContent('#salary-error'), /أكبر من صفر/);
+  await page.fill('#salary-input', '10000'); await page.click('#salary-save');
+  assert.match(await page.textContent('#salary-value'), /10,000/);
+  assert.match(await page.textContent('#spent-pct'), /20%/);
+  assert.match(await page.textContent('#remaining'), /8,000/);
+  assert.match(await page.locator('.cat-item').first().textContent(), /15% من الراتب/);
+  await page.click('#salary-edit'); await page.fill('#salary-input', '1000'); await page.click('#salary-save');
+  assert.equal(await page.locator('#remaining.over').count(), 1);
+  assert.match(await page.textContent('#remaining'), /تجاوزت/);
   await page.click('#prev');
   await page.waitForSelector('.empty');
   assert.equal(await page.locator('svg.donut').count(), 0);
@@ -129,9 +146,35 @@ try {
   await page2.waitForFunction(() => /^budget-backup-\d{4}-\d{2}-\d{2}\.json$/.test(window.__shared ?? ''), null, { timeout: 3000 });
   await page2.close();
 
+  // Task 5: trends and remaining, with a frozen clock
+  const ctx2 = await browser.newContext({ viewport: { width: 375, height: 812 }, serviceWorkers: 'block' });
+  const p3 = await ctx2.newPage();
+  await p3.clock.install({ time: new Date('2026-12-10T12:00:00') });
+  await p3.goto(URL);
+  await p3.evaluate(() => {
+    const e = (date, c, a) => ({ id: date + c, date, type: 'cash', note: '', amount: a, lines: [{ categoryId: c, amount: a }] });
+    localStorage.setItem('budget.v1', JSON.stringify({ version: 1, settings: { startDay: 1, currency: 'ج.م', mode: 'cycle' },
+      categories: [{ id: 'family', name: 'العائلة' }, { id: 'groceries', name: 'البقالة' }, { id: 'transport', name: 'المواصلات' }],
+      salaries: { '2026-12-01': 1000000 },
+      expenses: [e('2026-11-05', 'family', 100000), e('2026-11-20', 'family', 500000), e('2026-11-02', 'groceries', 80000),
+        e('2026-12-03', 'family', 112000), e('2026-12-04', 'groceries', 73600), e('2026-12-05', 'transport', 50000)] }));
+  });
+  await p3.reload();
+  await p3.click('[data-nav="summary"]');
+  const row = (name) => p3.locator('.cat-item', { hasText: name });
+  assert.match(await row('العائلة').locator('.change-up').textContent(), /12%/);
+  assert.match(await row('البقالة').locator('.change-down').textContent(), /8%/);
+  assert.match(await row('المواصلات').textContent(), /جديد/);
+  assert.match(await p3.textContent('#days-left'), /22/);
+  assert.match(await p3.textContent('#remaining'), /7,644/);
+  assert.match(await p3.textContent('#per-day'), /347/);
+  assert.match(await p3.textContent('#compare-note'), /نفس عدد الأيام/);
+  await ctx2.close();
+
   console.log('SMOKE OK');
 } catch (e) {
   console.error('SMOKE FAILED:', e.message);
+  console.error('Page text at failure:', (await page.evaluate(() => document.body.innerText).catch(() => '?')).slice(0, 300));
   process.exitCode = 1;
 } finally {
   if (errors.length) { console.error('Page errors:', errors); process.exitCode = 1; }
