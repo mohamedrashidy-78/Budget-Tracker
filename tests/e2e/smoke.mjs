@@ -15,6 +15,10 @@ const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, se
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
+const netlog = [];
+page.on('requestfailed', (r) => netlog.push(`FAILED ${r.url()} ${r.failure()?.errorText}`));
+page.on('response', (r) => { if (r.status() >= 400) netlog.push(`${r.status()} ${r.url()}`); });
+page.on('console', (m) => { if (m.type() === 'error') netlog.push(`console: ${m.text()}`); });
 
 async function addCashSplit() {
   await page.click('[data-nav="add"]');
@@ -174,6 +178,7 @@ try {
   console.log('SMOKE OK');
 } catch (e) {
   console.error('SMOKE FAILED:', e.message);
+  if (netlog.length) console.error('Network/console log:', netlog);
   console.error('Page text at failure:', (await page.evaluate(() => document.body.innerText).catch(() => '?')).slice(0, 300));
   process.exitCode = 1;
 } finally {
