@@ -36,4 +36,5 @@ export function mount(root, store) {
   }
   root.replaceChildren(view, nav);
   draw();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 }

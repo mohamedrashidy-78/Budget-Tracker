@@ -96,6 +96,25 @@ try {
   await page.click('[data-nav="summary"]');
   assert.match(await page.textContent('#period-label'), /^25 /);
 
+  // Task 9: installable + offline
+  const mf = await (await page.request.get(URL + 'manifest.webmanifest')).json();
+  assert.equal(mf.name, 'Budget');
+  assert.equal(mf.display, 'standalone');
+  assert.equal(mf.start_url, './');
+  assert.equal(mf.scope, './');
+  assert.ok(mf.icons.length >= 2);
+  for (const sel of ['link[rel="manifest"]', 'link[rel="apple-touch-icon"]']) {
+    const href = await page.getAttribute(sel, 'href');
+    assert.equal((await page.request.get(new globalThis.URL(href, URL).href)).status(), 200, sel);
+  }
+  assert.equal(await page.getAttribute('meta[name="apple-mobile-web-app-capable"]', 'content'), 'yes');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await ctx.setOffline(true);
+  await page.reload();
+  await page.click('[data-nav="history"]');
+  assert.equal(await page.locator('.hist-item').count(), 1);
+  await ctx.setOffline(false);
+
   console.log('SMOKE OK');
 } catch (e) {
   console.error('SMOKE FAILED:', e.message);
