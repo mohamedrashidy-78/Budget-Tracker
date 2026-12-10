@@ -67,7 +67,7 @@ export function createStore(backend) {
 
 export function localStorageBackend(key = 'budget.v1') {
   return {
-    get: () => localStorage.getItem(key),
+    get: () => { try { return localStorage.getItem(key); } catch { return null; } },
     set: (v) => localStorage.setItem(key, v),
     setCorrupt: (v) => { try { localStorage.setItem(key + '.corrupt', v); } catch { /* ignore */ } },
   };

@@ -53,3 +53,11 @@ test('deleteCategory refuses used categories and removes unused ones', () => {
   assert.equal(store.deleteCategory('shopping').ok, true);
   assert.equal(store.getState().categories.some((c) => c.id === 'shopping'), false);
 });
+
+test('localStorageBackend.get returns null instead of throwing when storage is blocked', async () => {
+  const { localStorageBackend } = await import('../src/storage.js');
+  globalThis.localStorage = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } };
+  try {
+    assert.equal(localStorageBackend().get(), null);
+  } finally { delete globalThis.localStorage; }
+});

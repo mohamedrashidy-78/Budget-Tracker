@@ -115,6 +115,19 @@ try {
   assert.equal(await page.locator('.hist-item').count(), 1);
   await ctx.setOffline(false);
 
+  // Final review fix: where file sharing exists (iPhone home-screen app), export goes through the share sheet
+  const page2 = await ctx.newPage();
+  await page2.addInitScript(() => {
+    window.__shared = null;
+    navigator.canShare = () => true;
+    navigator.share = async (d) => { window.__shared = d.files[0].name; };
+  });
+  await page2.goto(URL);
+  await page2.click('[data-nav="settings"]');
+  await page2.click('#export');
+  await page2.waitForFunction(() => /^budget-backup-\d{4}-\d{2}-\d{2}\.json$/.test(window.__shared ?? ''), null, { timeout: 3000 });
+  await page2.close();
+
   console.log('SMOKE OK');
 } catch (e) {
   console.error('SMOKE FAILED:', e.message);

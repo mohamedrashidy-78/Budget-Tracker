@@ -18,9 +18,17 @@ export function renderSettings(root, store, _nav, message = '') {
     while (categories.some((c) => c.id === id)) id = `${base}-${n++}`;
     save((d) => { d.categories.push({ id, name: nm }); }, 'Category added');
   }
-  function download() {
-    const url = URL.createObjectURL(new Blob([store.exportJson()], { type: 'application/json' }));
-    const a = h('a', { href: url, download: `budget-backup-${todayStr()}.json` });
+  async function exportBackup() {
+    const name = `budget-backup-${todayStr()}.json`;
+    const text = store.exportJson();
+    // iPhone home-screen apps often can't download blobs; the share sheet lets the user save to Files.
+    const file = new File([text], name, { type: 'application/json' });
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return redraw('Backup shared'); }
+      catch (e) { if (e.name === 'AbortError') return; /* otherwise fall back to a download */ }
+    }
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const a = h('a', { href: url, download: name });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -54,7 +62,7 @@ export function renderSettings(root, store, _nav, message = '') {
         onchange: (e) => { const v = e.target.value.trim(); if (v) save((d) => { d.settings.currency = v; }); else redraw('Currency cannot be empty'); } })),
     h('div', { class: 'panel' }, h('h2', {}, 'Backup'),
       h('p', { class: 'muted' }, 'Your data lives only on this device. Export a backup regularly.'),
-      h('button', { id: 'export', class: 'btn', type: 'button', onclick: download }, 'Export backup'),
+      h('button', { id: 'export', class: 'btn', type: 'button', onclick: exportBackup }, 'Export backup'),
       h('label', { class: 'f', for: 'import' }, 'Import backup (replaces current data)'),
       h('input', { id: 'import', type: 'file', accept: 'application/json,.json', onchange: importFile })),
     h('div', { id: 'settings-msg', role: 'status', class: 'muted' }, message));
