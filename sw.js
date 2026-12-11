@@ -1,5 +1,5 @@
 // Bump CACHE whenever any app file changes so installed copies update.
-const CACHE = 'budget-v2';
+const CACHE = 'budget-v3';
 const SHELL = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'src/app.js', 'src/ar.js', 'src/search.js', 'src/backup.js', 'src/ui/backup.js', 'src/budget.js', 'src/compare.js', 'src/money.js', 'src/model.js', 'src/period.js', 'src/summary.js', 'src/storage.js',
