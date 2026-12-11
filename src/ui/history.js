@@ -1,4 +1,4 @@
-import { h } from './dom.js';
+import { h, toast } from './dom.js';
 import { t, TYPE_LABELS } from '../ar.js';
 import { formatAmount } from '../money.js';
 import { getPeriod, periodBar } from './period-nav.js';
@@ -12,7 +12,7 @@ export function renderHistory(root, store) {
   const items = expenses.filter((e) => e.date >= period.start && e.date <= period.end)
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 
-  root.append(h('h1', {}, t.history.title), periodBar(store, redraw));
+  root.append(h('h1', { id: 'history-title' }, t.history.title), periodBar(store, redraw));
   if (items.length === 0) { root.append(h('div', { class: 'panel empty' }, t.emptyPeriod)); return; }
 
   root.append(h('div', { class: 'panel' }, h('ul', { class: 'list' }, items.map((e) =>
@@ -32,5 +32,9 @@ export function renderHistory(root, store) {
     if (!confirm(t.history.confirmDelete)) return;
     store.update((d) => { d.expenses = d.expenses.filter((x) => x.id !== expense.id); });
     redraw();
+    toast(t.history.deleted, { actionLabel: t.history.undo, ms: 6000, onAction: () => {
+      store.update((d) => { if (!d.expenses.some((x) => x.id === expense.id)) d.expenses.push(expense); });
+      if (root.querySelector('#history-title')) redraw(); // only if the History list is still on screen
+    } });
   }
 }

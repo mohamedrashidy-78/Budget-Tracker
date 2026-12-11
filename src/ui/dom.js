@@ -18,9 +18,17 @@ export function todayStr() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export function toast(text) {
+/** Brief message; with opts.actionLabel it also shows a button (id "toast-action") that runs opts.onAction once. */
+export function toast(text, opts = {}) {
   document.getElementById('toast')?.remove();
   const t = h('div', { id: 'toast', role: 'status' }, text);
+  if (opts.actionLabel) {
+    let done = false;
+    t.append(h('button', { id: 'toast-action', type: 'button', onclick: () => {
+      if (done) return;
+      done = true; t.remove(); opts.onAction?.();
+    } }, opts.actionLabel));
+  }
   document.body.append(t);
-  setTimeout(() => t.remove(), 2200);
+  setTimeout(() => t.remove(), opts.ms ?? 2200);
 }

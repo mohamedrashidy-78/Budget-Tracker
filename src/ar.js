@@ -52,7 +52,7 @@ export const t = {
     lineAmount: 'كل سطر في التقسيم يحتاج مبلغًا أكبر من صفر',
     storageFail: 'تعذّر الحفظ على هذا الجهاز. ربما المساحة ممتلئة أو التخزين محظور.',
   },
-  history: { title: 'السجل', edit: 'تعديل', delete: 'حذف', confirmDelete: 'حذف هذا المصروف؟' },
+  history: { title: 'السجل', edit: 'تعديل', delete: 'حذف', confirmDelete: 'حذف هذا المصروف؟', deleted: 'تم حذف المصروف', undo: 'تراجع' },
   summary: {
     title: 'الملخص',
     byCategory: 'حسب الفئة',

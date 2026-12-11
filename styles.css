@@ -66,3 +66,5 @@ nav button[aria-current="page"] { color: var(--blue); }
 .err { color: var(--danger); min-height: 18px; font-size: 14px; margin-top: 6px; }
 .change { font-size: 13px; font-weight: 600; }
 .change-up { color: #ff8a93; } .change-down { color: #5be3a0; } .change-new { color: var(--lime); } .change-same { color: var(--muted); }
+#toast { display: flex; align-items: center; gap: 14px; }
+#toast-action { background: rgba(0, 0, 0, .15); border: 0; color: inherit; font-weight: 700; border-radius: 999px; min-height: 36px; padding: 0 14px; }

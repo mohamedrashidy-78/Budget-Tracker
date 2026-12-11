@@ -13,6 +13,34 @@ for (let i = 0; i < 50; i++) {
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, serviceWorkers: 'allow' });
 const page = await ctx.newPage();
+const L = (categoryId, amount) => ({ categoryId, amount });
+const E = (id, date, type, note, lines) => ({ id, date, type, note, amount: lines.reduce((a, l) => a + l.amount, 0), lines });
+const SEED = {
+  version: 1, settings: { startDay: 1, currency: 'ج.م', mode: 'cycle' }, salaries: {},
+  categories: [{ id: 'family', name: 'العائلة' }, { id: 'groceries', name: 'البقالة' }, { id: 'gifts', name: 'هدايا' },
+    { id: 'emergency', name: 'طوارئ' }, { id: 'shopping', name: 'التسوق' }],
+  expenses: [
+    E('e1', '2026-12-02', 'cash', 'هدية أحمد', [L('gifts', 120000)]),
+    E('e2', '2026-12-05', 'transfer', '', [L('groceries', 80000)]),
+    E('e3', '2026-12-05', 'cash', 'سحب', [L('family', 150000), L('groceries', 30000)]),
+    E('e4', '2026-12-09', 'bill', 'صيدلية', [L('emergency', 85000)]),
+    E('e5', '2026-11-20', 'cash', '', [L('gifts', 50000)]),
+  ],
+};
+// A fresh page with a frozen clock (2026-12-10) and the given state pre-loaded.
+async function seededPage(state = SEED, extraStorage = {}) {
+  const c = await browser.newContext({ viewport: { width: 375, height: 812 }, serviceWorkers: 'block', acceptDownloads: true });
+  const p = await c.newPage();
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.clock.install({ time: new Date('2026-12-10T12:00:00') });
+  await p.goto(URL);
+  await p.evaluate(([s, extra]) => {
+    localStorage.setItem('budget.v1', JSON.stringify(s));
+    for (const [k, v] of Object.entries(extra)) localStorage.setItem(k, v);
+  }, [state, extraStorage]);
+  await p.reload();
+  return { p, c };
+}
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 const netlog = [];
@@ -182,6 +210,22 @@ try {
   assert.match(await p3.textContent('#per-day'), /347/);
   assert.match(await p3.textContent('#compare-note'), /نفس عدد الأيام/);
   await ctx2.close();
+
+  // Round 1 / Task 3: undo after delete
+  {
+    const { p, c } = await seededPage();
+    await p.click('[data-nav="history"]');
+    assert.equal(await p.locator('.hist-item').count(), 4);
+    p.once('dialog', (d) => d.accept());
+    await p.locator('.hist-item', { hasText: 'طوارئ' }).locator('.delete').click();
+    await p.waitForSelector('#toast-action');
+    assert.match(await p.textContent('#toast-action'), /تراجع/);
+    assert.equal(await p.locator('.hist-item').count(), 3);
+    await p.dblclick('#toast-action');
+    assert.equal(await p.locator('.hist-item').count(), 4);
+    assert.match(await p.locator('.hist-item', { hasText: 'طوارئ' }).textContent(), /850 ج\.م/);
+    await c.close();
+  }
 
   console.log('SMOKE OK');
 } catch (e) {
