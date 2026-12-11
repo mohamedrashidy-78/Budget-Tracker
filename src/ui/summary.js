@@ -4,6 +4,8 @@ import { summarize } from '../summary.js';
 import { formatAmount, parseAmount } from '../money.js';
 import { percent, budgetStatus, salaryFor } from '../budget.js';
 import { categoryChanges } from '../compare.js';
+import { exportBackup } from './backup.js';
+import { shouldShowBackupBanner, readBackupInfo, snoozeBanner } from '../backup.js';
 import { getPeriod, periodBar, effectiveStartDay } from './period-nav.js';
 
 export const PALETTE = ['#2f6bff', '#d6f25a', '#ff8a5b', '#8b6bff', '#2ec4b6', '#ff5d8f', '#f9c74f', '#9db0e0',
@@ -39,6 +41,16 @@ function donut(data, total, currency, categories) {
 
 let editingSalary = false;
 
+function backupBannerFor(store, redraw) {
+  return h('div', { id: 'backup-banner', class: 'panel banner', role: 'status' },
+    h('p', {}, t.summary.backupBanner),
+    h('div', { class: 'banner-actions' },
+      h('button', { id: 'backup-now', class: 'btn small', type: 'button',
+        onclick: async () => { if ((await exportBackup(store)) !== 'cancelled') redraw(); } }, t.summary.backupNow),
+      h('button', { id: 'backup-later', class: 'btn small ghost', type: 'button',
+        onclick: () => { snoozeBanner(todayStr()); redraw(); } }, t.summary.backupLater)));
+}
+
 export function renderSummary(root, store) {
   const { categories, expenses, settings, salaries } = store.getState();
   const redraw = () => { root.replaceChildren(); renderSummary(root, store); };
@@ -49,7 +61,8 @@ export function renderSummary(root, store) {
   const salary = salaryFor(salaries, period);
   const name = (id) => categories.find((c) => c.id === id)?.name ?? t.unknown;
 
-  root.append(h('h1', {}, t.summary.title), periodBar(store, redraw),
+  const showBanner = shouldShowBackupBanner({ today, ...readBackupInfo(), hasEntries: expenses.length > 0 });
+  root.append(h('h1', {}, t.summary.title), showBanner ? backupBannerFor(store, redraw) : '', periodBar(store, redraw),
     h('div', { class: 'sub' }, t.summary.totalLabel), h('div', { class: 'big', id: 'total' }, formatAmount(total, cur)), salaryCard());
   if (salary) root.append(budgetPanel());
   if (total === 0) {

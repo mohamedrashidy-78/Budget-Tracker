@@ -283,6 +283,41 @@ try {
     await c.close();
   }
 
+  // Round 1 / Task 5: backup reminder
+  {
+    let { p, c } = await seededPage();
+    await p.click('[data-nav="summary"]');
+    assert.equal(await p.locator('#backup-banner').count(), 1);          // never backed up
+    await p.click('#backup-later');
+    assert.equal(await p.locator('#backup-banner').count(), 0);
+    await p.reload(); await p.click('[data-nav="summary"]');
+    assert.equal(await p.locator('#backup-banner').count(), 0);          // snoozed across reloads
+    await c.close();
+
+    for (const [last, expected] of [['2026-12-01', 0], ['2026-11-26', 0], ['2026-11-20', 1]]) {
+      ({ p, c } = await seededPage(SEED, { 'budget.lastBackup': last }));
+      await p.click('[data-nav="summary"]');
+      assert.equal(await p.locator('#backup-banner').count(), expected, `lastBackup ${last}`);
+      await c.close();
+    }
+
+    ({ p, c } = await seededPage());
+    await p.click('[data-nav="summary"]');
+    const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#backup-now')]);
+    assert.match(dl.suggestedFilename(), /^budget-backup-2026-12-10\.json$/);
+    await p.waitForFunction(() => !document.getElementById('backup-banner'));
+    await p.click('[data-nav="settings"]');
+    assert.match(await p.textContent('#last-backup'), /2026-12-10/);
+    await c.close();
+
+    ({ p, c } = await seededPage({ ...SEED, expenses: [] }));
+    await p.click('[data-nav="summary"]');
+    assert.equal(await p.locator('#backup-banner').count(), 0);          // nothing to protect yet
+    await p.click('[data-nav="settings"]');
+    assert.match(await p.textContent('#last-backup'), /لم تُنشأ/);
+    await c.close();
+  }
+
   console.log('SMOKE OK');
 } catch (e) {
   console.error('SMOKE FAILED:', e.message);
