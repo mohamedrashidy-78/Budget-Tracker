@@ -13,6 +13,34 @@ for (let i = 0; i < 50; i++) {
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, serviceWorkers: 'allow' });
 const page = await ctx.newPage();
+const L = (categoryId, amount) => ({ categoryId, amount });
+const E = (id, date, type, note, lines) => ({ id, date, type, note, amount: lines.reduce((a, l) => a + l.amount, 0), lines });
+const SEED = {
+  version: 1, settings: { startDay: 1, currency: 'ج.م', mode: 'cycle' }, salaries: {},
+  categories: [{ id: 'family', name: 'العائلة' }, { id: 'groceries', name: 'البقالة' }, { id: 'gifts', name: 'هدايا' },
+    { id: 'emergency', name: 'طوارئ' }, { id: 'shopping', name: 'التسوق' }],
+  expenses: [
+    E('e1', '2026-12-02', 'cash', 'هدية أحمد', [L('gifts', 120000)]),
+    E('e2', '2026-12-05', 'transfer', '', [L('groceries', 80000)]),
+    E('e3', '2026-12-05', 'cash', 'سحب', [L('family', 150000), L('groceries', 30000)]),
+    E('e4', '2026-12-09', 'bill', 'صيدلية', [L('emergency', 85000)]),
+    E('e5', '2026-11-20', 'cash', '', [L('gifts', 50000)]),
+  ],
+};
+// A fresh page with a frozen clock (2026-12-10) and the given state pre-loaded.
+async function seededPage(state = SEED, extraStorage = {}) {
+  const c = await browser.newContext({ viewport: { width: 375, height: 812 }, serviceWorkers: 'block', acceptDownloads: true });
+  const p = await c.newPage();
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.clock.install({ time: new Date('2026-12-10T12:00:00') });
+  await p.goto(URL);
+  await p.evaluate(([s, extra]) => {
+    localStorage.setItem('budget.v1', JSON.stringify(s));
+    for (const [k, v] of Object.entries(extra)) localStorage.setItem(k, v);
+  }, [state, extraStorage]);
+  await p.reload();
+  return { p, c };
+}
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 const netlog = [];
@@ -133,7 +161,7 @@ try {
   await page.evaluate(() => navigator.serviceWorker.ready);
   // every script/style/icon the page loaded must be in the offline cache
   const missing = await page.evaluate(async () => {
-    const cache = await caches.open('budget-v2');
+    const cache = await caches.open('budget-v3');
     const have = new Set((await cache.keys()).map((r) => new URL(r.url).pathname));
     return performance.getEntriesByType('resource').map((e) => new URL(e.name).pathname)
       .filter((p) => /\.(js|css|png|webmanifest)$/.test(p) && !p.endsWith('/sw.js')).filter((p) => !have.has(p));
@@ -182,6 +210,113 @@ try {
   assert.match(await p3.textContent('#per-day'), /347/);
   assert.match(await p3.textContent('#compare-note'), /نفس عدد الأيام/);
   await ctx2.close();
+
+  // Round 1 / Task 3: undo after delete
+  {
+    const { p, c } = await seededPage();
+    await p.click('[data-nav="history"]');
+    assert.equal(await p.locator('.hist-item').count(), 4);
+    p.once('dialog', (d) => d.accept());
+    await p.locator('.hist-item', { hasText: 'طوارئ' }).locator('.delete').click();
+    await p.waitForSelector('#toast-action');
+    assert.match(await p.textContent('#toast-action'), /تراجع/);
+    assert.equal(await p.locator('.hist-item').count(), 3);
+    await p.dblclick('#toast-action');
+    assert.equal(await p.locator('.hist-item').count(), 4);
+    assert.match(await p.locator('.hist-item', { hasText: 'طوارئ' }).textContent(), /850 ج\.م/);
+    await c.close();
+  }
+
+  // Round 1 / Task 4: history search
+  {
+    const { p, c } = await seededPage();
+    await p.click('[data-nav="history"]');
+    assert.equal(await p.locator('.hist-item').count(), 4);
+    assert.equal(await p.locator('#result-summary').count(), 0);
+    await p.click('#filter-toggle');
+    const summary = () => p.textContent('#result-summary');
+    // quick ranges
+    await p.click('[data-range="today"]');
+    await p.waitForSelector('.empty');
+    await p.click('[data-range="last7"]');
+    assert.equal(await p.locator('.hist-item').count(), 3);
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'page must not scroll sideways');
+    assert.match(await summary(), /3 مصروفات/); assert.match(await summary(), /3,450/);
+    assert.match(await p.locator('.cat-total').nth(0).textContent(), /العائلة.*1,500/);
+    const second = await p.locator('.cat-total').nth(1).textContent();
+    assert.match(second, /البقالة/); assert.match(second, /1,100/); assert.match(second, /2 مصروفات/);
+    assert.equal(await p.locator('#filter-count').textContent(), '1');
+    // single day
+    await p.fill('#day-input', '2026-12-05');
+    assert.equal(await p.locator('.hist-item').count(), 2);
+    assert.match(await summary(), /2,600/);
+    // wide range hides the period bar and searches every cycle
+    await p.fill('#day-input', '');
+    await p.fill('#from-input', '2026-11-01'); await p.fill('#to-input', '2026-12-31');
+    assert.equal(await p.locator('.hist-item').count(), 5);
+    assert.equal(await p.locator('#period-label').count(), 0);
+    // categories: partial amounts and a zero row
+    await p.click('[data-cat="groceries"]');
+    assert.equal(await p.locator('.hist-item').count(), 2);
+    assert.match(await summary(), /1,100/);
+    const split = p.locator('.hist-item', { hasText: 'سحب' });
+    assert.match(await split.textContent(), /300/); assert.match(await split.locator('.of-total').textContent(), /من 1,800/);
+    await p.click('[data-cat="shopping"]');
+    assert.match(await p.locator('.cat-total', { hasText: 'التسوق' }).textContent(), /0/);
+    await p.click('[data-cat="groceries"]'); await p.click('[data-cat="shopping"]');
+    // note search (ة = ه), type filter
+    await p.fill('#note-search', 'صيدليه');
+    assert.equal(await p.locator('.hist-item').count(), 1);
+    await p.fill('#note-search', '');
+    await p.click('[data-ftype="cash"]');
+    assert.equal(await p.locator('.hist-item').count(), 3);
+    // editing from results keeps the filters
+    await p.locator('.hist-item', { hasText: 'هدية أحمد' }).locator('.edit').click();
+    await p.click('#save');
+    await p.waitForSelector('#filter-count');
+    assert.equal(await p.locator('.hist-item').count(), 3);
+    // clear everything
+    await p.click('#clear-filters');
+    assert.equal(await p.locator('.hist-item').count(), 4);
+    assert.equal(await p.locator('#filter-count').count(), 0);
+    assert.equal(await p.locator('#result-summary').count(), 0);
+    await c.close();
+  }
+
+  // Round 1 / Task 5: backup reminder
+  {
+    let { p, c } = await seededPage();
+    await p.click('[data-nav="summary"]');
+    assert.equal(await p.locator('#backup-banner').count(), 1);          // never backed up
+    await p.click('#backup-later');
+    assert.equal(await p.locator('#backup-banner').count(), 0);
+    await p.reload(); await p.click('[data-nav="summary"]');
+    assert.equal(await p.locator('#backup-banner').count(), 0);          // snoozed across reloads
+    await c.close();
+
+    for (const [last, expected] of [['2026-12-01', 0], ['2026-11-26', 0], ['2026-11-20', 1]]) {
+      ({ p, c } = await seededPage(SEED, { 'budget.lastBackup': last }));
+      await p.click('[data-nav="summary"]');
+      assert.equal(await p.locator('#backup-banner').count(), expected, `lastBackup ${last}`);
+      await c.close();
+    }
+
+    ({ p, c } = await seededPage());
+    await p.click('[data-nav="summary"]');
+    const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#backup-now')]);
+    assert.match(dl.suggestedFilename(), /^budget-backup-2026-12-10\.json$/);
+    await p.waitForFunction(() => !document.getElementById('backup-banner'));
+    await p.click('[data-nav="settings"]');
+    assert.match(await p.textContent('#last-backup'), /2026-12-10/);
+    await c.close();
+
+    ({ p, c } = await seededPage({ ...SEED, expenses: [] }));
+    await p.click('[data-nav="summary"]');
+    assert.equal(await p.locator('#backup-banner').count(), 0);          // nothing to protect yet
+    await p.click('[data-nav="settings"]');
+    assert.match(await p.textContent('#last-backup'), /لم تُنشأ/);
+    await c.close();
+  }
 
   console.log('SMOKE OK');
 } catch (e) {

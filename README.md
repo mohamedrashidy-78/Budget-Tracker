@@ -10,6 +10,12 @@ and how each category moved compared with last cycle. Installs on your iPhone. D
 - You get spending as a percentage of salary, the amount left, days left, and what you can spend per day.
 - Each category shows ▲ / ▼ versus the previous cycle. Mid-cycle it compares the same number of days.
 
+## History search and backup
+
+- **History → Filter**: search by a single day, a range, quick ranges (today, yesterday, last 7 days, this cycle), category, note text (Arabic-tolerant) and type. Each chosen category shows its total.
+- Deleting an entry offers **Undo** for a few seconds.
+- The Summary screen reminds you to save a backup if none was made in 14 days (snooze: 3 days). Settings shows the date of the last backup.
+
 ## Run locally
 
 ```bash

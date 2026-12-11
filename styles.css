@@ -66,3 +66,18 @@ nav button[aria-current="page"] { color: var(--blue); }
 .err { color: var(--danger); min-height: 18px; font-size: 14px; margin-top: 6px; }
 .change { font-size: 13px; font-weight: 600; }
 .change-up { color: #ff8a93; } .change-down { color: #5be3a0; } .change-new { color: var(--lime); } .change-same { color: var(--muted); }
+#toast { display: flex; align-items: center; gap: 14px; }
+#toast-action { background: rgba(0, 0, 0, .15); border: 0; color: inherit; font-weight: 700; border-radius: 999px; min-height: 36px; padding: 0 14px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.chip { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid #2a3870; background: var(--panel-2); color: var(--muted); }
+.chip[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
+.badge { background: var(--lime); color: #12210a; border-radius: 999px; padding: 1px 9px; font-size: 13px; font-weight: 700; margin-inline-start: 8px; }
+.date-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cat-total { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #1f2a5a; }
+#result-summary { font-size: 18px; margin-bottom: 6px; }
+.date-row > div { min-width: 0; }
+.date-row input { min-width: 0; width: 100%; }
+
+.banner p { margin: 0 0 10px; }
+.banner-actions { display: flex; gap: 10px; }

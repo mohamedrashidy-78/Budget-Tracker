@@ -1,4 +1,6 @@
-import { h, todayStr } from './dom.js';
+import { h } from './dom.js';
+import { exportBackup } from './backup.js';
+import { readBackupInfo } from '../backup.js';
 import { slug } from '../model.js';
 import { t } from '../ar.js';
 
@@ -19,19 +21,10 @@ export function renderSettings(root, store, _nav, message = '') {
     while (categories.some((c) => c.id === id)) id = `${base}-${n++}`;
     save((d) => { d.categories.push({ id, name: nm }); }, t.settings.catAdded);
   }
-  async function exportBackup() {
-    const name = `budget-backup-${todayStr()}.json`;
-    const text = store.exportJson();
-    // iPhone home-screen apps often can't download blobs; the share sheet lets the user save to Files.
-    const file = new File([text], name, { type: 'application/json' });
-    if (navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); return redraw(t.settings.shared); }
-      catch (e) { if (e.name === 'AbortError') return; /* otherwise fall back to a download */ }
-    }
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    const a = h('a', { href: url, download: name });
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  async function doExport() {
+    const r = await exportBackup(store);
+    if (r === 'shared') redraw(t.settings.shared);
+    else if (r === 'downloaded') redraw();
   }
   async function importFile(ev) {
     const file = ev.target.files[0];
@@ -63,7 +56,8 @@ export function renderSettings(root, store, _nav, message = '') {
         onchange: (e) => { const v = e.target.value.trim(); if (v) save((d) => { d.settings.currency = v; }); else redraw(t.settings.currencyEmpty); } })),
     h('div', { class: 'panel' }, h('h2', {}, t.settings.backup),
       h('p', { class: 'muted' }, t.settings.backupNote),
-      h('button', { id: 'export', class: 'btn', type: 'button', onclick: exportBackup }, t.settings.export),
+      h('button', { id: 'export', class: 'btn', type: 'button', onclick: doExport }, t.settings.export),
+      h('p', { id: 'last-backup', class: 'muted' }, `${t.settings.lastBackup}: ${readBackupInfo().lastBackup ?? t.settings.noBackupYet}`),
       h('label', { class: 'f', for: 'import' }, t.settings.import),
       h('input', { id: 'import', type: 'file', accept: 'application/json,.json', onchange: importFile })),
     h('div', { id: 'settings-msg', role: 'status', class: 'muted' }, message));
