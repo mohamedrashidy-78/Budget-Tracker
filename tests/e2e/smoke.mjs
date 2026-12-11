@@ -227,6 +227,62 @@ try {
     await c.close();
   }
 
+  // Round 1 / Task 4: history search
+  {
+    const { p, c } = await seededPage();
+    await p.click('[data-nav="history"]');
+    assert.equal(await p.locator('.hist-item').count(), 4);
+    assert.equal(await p.locator('#result-summary').count(), 0);
+    await p.click('#filter-toggle');
+    const summary = () => p.textContent('#result-summary');
+    // quick ranges
+    await p.click('[data-range="today"]');
+    await p.waitForSelector('.empty');
+    await p.click('[data-range="last7"]');
+    assert.equal(await p.locator('.hist-item').count(), 3);
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'page must not scroll sideways');
+    assert.match(await summary(), /3 مصروفات/); assert.match(await summary(), /3,450/);
+    assert.match(await p.locator('.cat-total').nth(0).textContent(), /العائلة.*1,500/);
+    const second = await p.locator('.cat-total').nth(1).textContent();
+    assert.match(second, /البقالة/); assert.match(second, /1,100/); assert.match(second, /2 مصروفات/);
+    assert.equal(await p.locator('#filter-count').textContent(), '1');
+    // single day
+    await p.fill('#day-input', '2026-12-05');
+    assert.equal(await p.locator('.hist-item').count(), 2);
+    assert.match(await summary(), /2,600/);
+    // wide range hides the period bar and searches every cycle
+    await p.fill('#day-input', '');
+    await p.fill('#from-input', '2026-11-01'); await p.fill('#to-input', '2026-12-31');
+    assert.equal(await p.locator('.hist-item').count(), 5);
+    assert.equal(await p.locator('#period-label').count(), 0);
+    // categories: partial amounts and a zero row
+    await p.click('[data-cat="groceries"]');
+    assert.equal(await p.locator('.hist-item').count(), 2);
+    assert.match(await summary(), /1,100/);
+    const split = p.locator('.hist-item', { hasText: 'سحب' });
+    assert.match(await split.textContent(), /300/); assert.match(await split.locator('.of-total').textContent(), /من 1,800/);
+    await p.click('[data-cat="shopping"]');
+    assert.match(await p.locator('.cat-total', { hasText: 'التسوق' }).textContent(), /0/);
+    await p.click('[data-cat="groceries"]'); await p.click('[data-cat="shopping"]');
+    // note search (ة = ه), type filter
+    await p.fill('#note-search', 'صيدليه');
+    assert.equal(await p.locator('.hist-item').count(), 1);
+    await p.fill('#note-search', '');
+    await p.click('[data-ftype="cash"]');
+    assert.equal(await p.locator('.hist-item').count(), 3);
+    // editing from results keeps the filters
+    await p.locator('.hist-item', { hasText: 'هدية أحمد' }).locator('.edit').click();
+    await p.click('#save');
+    await p.waitForSelector('#filter-count');
+    assert.equal(await p.locator('.hist-item').count(), 3);
+    // clear everything
+    await p.click('#clear-filters');
+    assert.equal(await p.locator('.hist-item').count(), 4);
+    assert.equal(await p.locator('#filter-count').count(), 0);
+    assert.equal(await p.locator('#result-summary').count(), 0);
+    await c.close();
+  }
+
   console.log('SMOKE OK');
 } catch (e) {
   console.error('SMOKE FAILED:', e.message);
